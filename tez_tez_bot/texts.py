@@ -162,6 +162,12 @@ TEXTS: dict[str, dict[str, str]] = {
     },
     "btn_admin_orders": {"ru": "📦 Активные заказы", "uz": "📦 Faol buyurtmalar"},
     "btn_admin_tickets": {"ru": "💬 Вопросы клиентов", "uz": "💬 Mijozlar savollari"},
+    "btn_admin_users": {"ru": "👥 Пользователи", "uz": "👥 Foydalanuvchilar"},
+    "users_stats_header": {
+        "ru": "<b>Пользователи бота</b>\n• Всего нажали /start: <b>{total}</b>\n• Заполнили кабинет: <b>{with_profile}</b>\n\n<b>Последние пользователи:</b>",
+        "uz": "<b>Bot foydalanuvchilari</b>\n• Jami /start bosganlar: <b>{total}</b>\n• Kabinet to‘ldirganlar: <b>{with_profile}</b>\n\n<b>Oxirgi foydalanuvchilar:</b>",
+    },
+    "no_users_yet": {"ru": "Пользователей пока нет.", "uz": "Hozircha foydalanuvchilar yo‘q."},
     "btn_admin_manage": {"ru": "👥 Управление админами", "uz": "👥 Adminlarni boshqarish"},
     "btn_order_accept": {"ru": "✅ Принял", "uz": "✅ Qabul qildim"},
     "btn_order_way": {"ru": "🚚 В пути", "uz": "🚚 Yo‘lda"},

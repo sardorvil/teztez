@@ -113,6 +113,7 @@ def admin_menu_kb(lang: str, is_super_admin: bool = False) -> InlineKeyboardMark
     rows = [
         [InlineKeyboardButton(text=t("btn_admin_orders", lang), callback_data="adm:orders")],
         [InlineKeyboardButton(text=t("btn_admin_tickets", lang), callback_data="adm:tickets")],
+        [InlineKeyboardButton(text=t("btn_admin_users", lang), callback_data="adm:users")],
     ]
     if is_super_admin:
         rows.append([InlineKeyboardButton(text=t("btn_admin_manage", lang), callback_data="adm:manage")])

@@ -21,8 +21,13 @@ class Database:
                     longitude DOUBLE PRECISION,
                     address_note TEXT,
                     is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+                    username TEXT,
+                    first_name TEXT,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
+
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name TEXT;
 
                 CREATE TABLE IF NOT EXISTS orders (
                     id SERIAL PRIMARY KEY,
@@ -61,6 +66,50 @@ class Database:
         if self._pool is None:
             raise RuntimeError("Database pool is not initialized. Call await db.init() first.")
         return self._pool
+
+    async def register_user_start(
+        self, tg_id: int, username: str | None, first_name: str | None
+    ) -> None:
+        async with self.pool.acquire() as conn:
+            await conn.execute(
+                """
+                INSERT INTO users (tg_id, username, first_name)
+                VALUES ($1, $2, $3)
+                ON CONFLICT (tg_id) DO UPDATE SET
+                    username = COALESCE(EXCLUDED.username, users.username),
+                    first_name = COALESCE(EXCLUDED.first_name, users.first_name)
+                """,
+                tg_id,
+                username,
+                first_name,
+            )
+
+    async def get_users_stats(self) -> dict[str, int]:
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                SELECT
+                    COUNT(*)::int AS total,
+                    COUNT(*) FILTER (
+                        WHERE client_id IS NOT NULL AND phone IS NOT NULL
+                    )::int AS with_profile
+                FROM users
+                """
+            )
+            return {"total": int(row["total"]), "with_profile": int(row["with_profile"])}
+
+    async def list_recent_users(self, limit: int = 20) -> list[dict[str, Any]]:
+        async with self.pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT tg_id, username, first_name, lang, client_id, phone, created_at
+                FROM users
+                ORDER BY created_at DESC
+                LIMIT $1
+                """,
+                limit,
+            )
+            return [dict(row) for row in rows]
 
     async def upsert_user_lang(self, tg_id: int, lang: str) -> None:
         safe_lang = "uz" if lang == "uz" else "ru"
