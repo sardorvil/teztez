@@ -98,8 +98,6 @@ def _hourly_rows(per_row: int = 3) -> list[list[InlineKeyboardButton]]:
 def time_slot_kb(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text=t("slot_asap", lang), callback_data="slot:asap")],
-            [InlineKeyboardButton(text=t("slot_morning", lang), callback_data="slot:morning")],
             *_hourly_rows(),
             [InlineKeyboardButton(text=t("btn_cancel", lang), callback_data="order:cancel_draft")],
         ]

@@ -75,7 +75,7 @@ async def start_order(message: Message, state: FSMContext, db: Database) -> None
 @router.callback_query(F.data.startswith("slot:"))
 async def on_slot_selected(callback: CallbackQuery, state: FSMContext, db: Database) -> None:
     slot = callback.data.split(":", 1)[1]
-    if slot not in {"asap", "morning", *HOURLY_SLOTS}:
+    if slot not in HOURLY_SLOTS:
         await callback.answer()
         return
     user = await db.get_user(callback.from_user.id)
