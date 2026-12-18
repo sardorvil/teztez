@@ -56,6 +56,14 @@ class Database:
                     reply_text TEXT,
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
+
+                CREATE TABLE IF NOT EXISTS admin_messages (
+                    entity_type TEXT NOT NULL,
+                    entity_id INTEGER NOT NULL,
+                    admin_id BIGINT NOT NULL,
+                    message_id BIGINT NOT NULL,
+                    PRIMARY KEY (entity_type, entity_id, admin_id)
+                );
                 """
             )
 
@@ -352,3 +360,96 @@ class Database:
                 ticket_id,
             )
             return result == "UPDATE 1"
+
+    async def save_admin_message(
+        self, entity_type: str, entity_id: int, admin_id: int, message_id: int
+    ) -> None:
+        async with self.pool.acquire() as conn:
+            await conn.execute(
+                """
+                INSERT INTO admin_messages (entity_type, entity_id, admin_id, message_id)
+                VALUES ($1, $2, $3, $4)
+                ON CONFLICT (entity_type, entity_id, admin_id)
+                DO UPDATE SET message_id = EXCLUDED.message_id
+                """,
+                entity_type,
+                entity_id,
+                admin_id,
+                message_id,
+            )
+
+    async def get_admin_messages(
+        self, entity_type: str, entity_id: int
+    ) -> list[dict[str, Any]]:
+        async with self.pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT admin_id, message_id
+                FROM admin_messages
+                WHERE entity_type = $1 AND entity_id = $2
+                """,
+                entity_type,
+                entity_id,
+            )
+            return [dict(row) for row in rows]
+
+    async def list_users_page(
+        self, page: int = 0, page_size: int = 5
+    ) -> tuple[list[dict[str, Any]], int]:
+        offset = max(page, 0) * page_size
+        async with self.pool.acquire() as conn:
+            total = int(await conn.fetchval("SELECT COUNT(*) FROM users"))
+            rows = await conn.fetch(
+                """
+                SELECT tg_id, username, first_name, lang, client_id, phone, created_at
+                FROM users
+                ORDER BY created_at DESC
+                LIMIT $1 OFFSET $2
+                """,
+                page_size,
+                offset,
+            )
+            return [dict(row) for row in rows], total
+
+    async def list_active_orders_page(
+        self, page: int = 0, page_size: int = 5
+    ) -> tuple[list[dict[str, Any]], int]:
+        offset = max(page, 0) * page_size
+        async with self.pool.acquire() as conn:
+            total = int(
+                await conn.fetchval(
+                    "SELECT COUNT(*) FROM orders WHERE status IN ('new', 'accepted', 'on_the_way')"
+                )
+            )
+            rows = await conn.fetch(
+                """
+                SELECT * FROM orders
+                WHERE status IN ('new', 'accepted', 'on_the_way')
+                ORDER BY
+                    CASE status WHEN 'new' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END,
+                    id DESC
+                LIMIT $1 OFFSET $2
+                """,
+                page_size,
+                offset,
+            )
+            return [dict(row) for row in rows], total
+
+    async def list_tickets_page(
+        self, page: int = 0, page_size: int = 5
+    ) -> tuple[list[dict[str, Any]], int]:
+        offset = max(page, 0) * page_size
+        async with self.pool.acquire() as conn:
+            total = int(await conn.fetchval("SELECT COUNT(*) FROM tickets"))
+            rows = await conn.fetch(
+                """
+                SELECT * FROM tickets
+                ORDER BY
+                    CASE status WHEN 'open' THEN 0 ELSE 1 END,
+                    id DESC
+                LIMIT $1 OFFSET $2
+                """,
+                page_size,
+                offset,
+            )
+            return [dict(row) for row in rows], total

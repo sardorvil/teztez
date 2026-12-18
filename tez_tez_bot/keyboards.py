@@ -127,9 +127,9 @@ def confirm_order_kb(lang: str) -> InlineKeyboardMarkup:
 
 def admin_menu_kb(lang: str, is_super_admin: bool = False) -> InlineKeyboardMarkup:
     rows = [
-        [InlineKeyboardButton(text=t("btn_admin_orders", lang), callback_data="adm:orders")],
-        [InlineKeyboardButton(text=t("btn_admin_tickets", lang), callback_data="adm:tickets")],
-        [InlineKeyboardButton(text=t("btn_admin_users", lang), callback_data="adm:users")],
+        [InlineKeyboardButton(text=t("btn_admin_orders", lang), callback_data="adm:orders:0")],
+        [InlineKeyboardButton(text=t("btn_admin_tickets", lang), callback_data="adm:tickets:0")],
+        [InlineKeyboardButton(text=t("btn_admin_users", lang), callback_data="adm:users:0")],
     ]
     if is_super_admin:
         rows.append([InlineKeyboardButton(text=t("btn_admin_manage", lang), callback_data="adm:manage")])
@@ -148,51 +148,100 @@ def admin_manage_kb(lang: str) -> InlineKeyboardMarkup:
     )
 
 
-def order_action_kb(order_id: int, status: str, lang: str = "ru") -> InlineKeyboardMarkup:
-    rows: list[list[InlineKeyboardButton]] = []
-    if status == "new":
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=t("btn_order_accept", lang), callback_data=f"ord:{order_id}:accepted"
-                ),
-                InlineKeyboardButton(
-                    text=t("btn_order_cancel", lang), callback_data=f"ord:{order_id}:cancelled"
-                ),
-            ]
-        )
-    elif status == "accepted":
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=t("btn_order_way", lang), callback_data=f"ord:{order_id}:on_the_way"
-                ),
-                InlineKeyboardButton(
-                    text=t("btn_order_cancel", lang), callback_data=f"ord:{order_id}:cancelled"
-                ),
-            ]
-        )
-    elif status == "on_the_way":
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=t("btn_order_done", lang), callback_data=f"ord:{order_id}:delivered"
-                ),
-                InlineKeyboardButton(
-                    text=t("btn_order_cancel", lang), callback_data=f"ord:{order_id}:cancelled"
-                ),
-            ]
-        )
+def paginated_list_kb(
+    list_prefix: str,
+    items: list[tuple[str, str]],
+    page: int,
+    total_pages: int,
+    lang: str = "ru",
+) -> InlineKeyboardMarkup:
+    rows: list[list[InlineKeyboardButton]] = [
+        [InlineKeyboardButton(text=label, callback_data=cb)] for label, cb in items
+    ]
+    if total_pages > 1:
+        nav: list[InlineKeyboardButton] = []
+        if page > 0:
+            nav.append(InlineKeyboardButton(text="⬅️", callback_data=f"{list_prefix}:{page - 1}"))
+        else:
+            nav.append(InlineKeyboardButton(text="·", callback_data="adm:noop"))
+        nav.append(InlineKeyboardButton(text=f"{page + 1}/{total_pages}", callback_data="adm:noop"))
+        if page + 1 < total_pages:
+            nav.append(InlineKeyboardButton(text="➡️", callback_data=f"{list_prefix}:{page + 1}"))
+        else:
+            nav.append(InlineKeyboardButton(text="·", callback_data="adm:noop"))
+        rows.append(nav)
+    rows.append([InlineKeyboardButton(text=t("btn_back", lang), callback_data="adm:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def ticket_reply_kb(ticket_id: int, lang: str = "ru") -> InlineKeyboardMarkup:
+def back_to_list_kb(callback_data: str, lang: str = "ru") -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        inline_keyboard=[
+        inline_keyboard=[[InlineKeyboardButton(text=t("btn_back", lang), callback_data=callback_data)]]
+    )
+
+
+def order_action_kb(
+    order_id: int,
+    status: str,
+    lang: str = "ru",
+    can_act: bool = True,
+    back_cb: str | None = None,
+) -> InlineKeyboardMarkup:
+    rows: list[list[InlineKeyboardButton]] = []
+    if can_act:
+        if status == "new":
+            rows.append(
+                [
+                    InlineKeyboardButton(
+                        text=t("btn_order_accept", lang), callback_data=f"ord:{order_id}:accepted"
+                    ),
+                    InlineKeyboardButton(
+                        text=t("btn_order_cancel", lang), callback_data=f"ord:{order_id}:cancelled"
+                    ),
+                ]
+            )
+        elif status == "accepted":
+            rows.append(
+                [
+                    InlineKeyboardButton(
+                        text=t("btn_order_way", lang), callback_data=f"ord:{order_id}:on_the_way"
+                    ),
+                    InlineKeyboardButton(
+                        text=t("btn_order_cancel", lang), callback_data=f"ord:{order_id}:cancelled"
+                    ),
+                ]
+            )
+        elif status == "on_the_way":
+            rows.append(
+                [
+                    InlineKeyboardButton(
+                        text=t("btn_order_done", lang), callback_data=f"ord:{order_id}:delivered"
+                    ),
+                    InlineKeyboardButton(
+                        text=t("btn_order_cancel", lang), callback_data=f"ord:{order_id}:cancelled"
+                    ),
+                ]
+            )
+    if back_cb:
+        rows.append([InlineKeyboardButton(text=t("btn_back", lang), callback_data=back_cb)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def ticket_reply_kb(
+    ticket_id: int,
+    lang: str = "ru",
+    can_reply: bool = True,
+    back_cb: str | None = None,
+) -> InlineKeyboardMarkup:
+    rows: list[list[InlineKeyboardButton]] = []
+    if can_reply:
+        rows.append(
             [
                 InlineKeyboardButton(
                     text=t("btn_ticket_reply", lang), callback_data=f"tkt:{ticket_id}:reply"
                 )
             ]
-        ]
-    )
+        )
+    if back_cb:
+        rows.append([InlineKeyboardButton(text=t("btn_back", lang), callback_data=back_cb)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
