@@ -19,11 +19,16 @@ async def get_user_lang(db: Database, tg_id: int) -> str:
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext, db: Database, config: Config) -> None:
     await state.clear()
-    user = await db.get_user(message.from_user.id)
-    if not user:
+    existing = await db.get_user(message.from_user.id)
+    await db.register_user_start(
+        message.from_user.id,
+        message.from_user.username,
+        message.from_user.first_name,
+    )
+    if not existing:
         await message.answer(t("choose_lang", "ru"), reply_markup=lang_kb())
         return
-    lang = user.get("lang") or "ru"
+    lang = existing.get("lang") or "ru"
     is_admin = await db.is_admin(message.from_user.id, config.super_admin_id)
     await message.answer(t("welcome_main", lang), reply_markup=main_menu_kb(lang, is_admin))
 
