@@ -1,3 +1,4 @@
+import html
 import logging
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
@@ -38,20 +39,28 @@ class OrderState(StatesGroup):
     comment = State()
 
 
-def format_admin_order_card(order: dict, lang: str = "ru") -> str:
+def format_admin_order_card(
+    order: dict, lang: str = "ru", admin_label: str | None = None
+) -> str:
     has_gps = order.get("latitude") is not None and order.get("longitude") is not None
     loc_text = (
         f"https://maps.google.com/?q={order['latitude']},{order['longitude']}"
         if has_gps
         else t("loc_absent", lang)
     )
-    note = order.get("address_note") or t("note_absent", lang)
-    comment = order.get("comment") or t("comment_absent", lang)
-    assigned = f"\n• Админ ID: <code>{order['assigned_admin_id']}</code>" if order.get("assigned_admin_id") else ""
+    cid = html.escape(str(order.get("client_id") or "-"))
+    phone = html.escape(str(order.get("phone") or "-"))
+    note = html.escape(str(order.get("address_note") or t("note_absent", lang)))
+    comment = html.escape(str(order.get("comment") or t("comment_absent", lang)))
+    assigned = ""
+    if order.get("assigned_admin_id"):
+        who = html.escape(admin_label or str(order["assigned_admin_id"]))
+        lbl = "Qabul qildi" if lang == "uz" else "Принял"
+        assigned = f"\n• {lbl}: <b>{who}</b>"
     return (
         f"<b>📦 Заказ #{order['id']}</b> ({status_label(order['status'], lang)})\n"
-        f"• ID клиента: <code>{order['client_id']}</code>\n"
-        f"• Телефон: {order['phone']}\n"
+        f"• ID клиента: <code>{cid}</code>\n"
+        f"• Телефон: {phone}\n"
         f"• Локация: {loc_text}\n"
         f"• Ориентир: {note}\n"
         f"• Время: {time_slot_label(order['time_slot'], lang)}\n"
@@ -210,11 +219,12 @@ async def on_confirm_order(
         try:
             admin_user = await db.get_user(admin_id)
             adm_lang = (admin_user.get("lang") if admin_user else None) or "ru"
-            await bot.send_message(
+            sent = await bot.send_message(
                 admin_id,
                 format_admin_order_card(order, adm_lang),
                 reply_markup=order_action_kb(order_id, "new", adm_lang),
             )
+            await db.save_admin_message("order", order_id, admin_id, sent.message_id)
             if order.get("latitude") is not None and order.get("longitude") is not None:
                 await bot.send_location(
                     admin_id, latitude=order["latitude"], longitude=order["longitude"]

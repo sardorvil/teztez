@@ -1,3 +1,4 @@
+import html
 import logging
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
@@ -16,6 +17,46 @@ CANCEL_TEXTS = {t("btn_cancel", "ru"), t("btn_cancel", "uz")}
 
 class SupportState(StatesGroup):
     question = State()
+
+
+def format_admin_ticket_card(
+    ticket: dict,
+    client: dict | None,
+    lang: str = "ru",
+    replier_label: str | None = None,
+) -> str:
+    client_id_label = html.escape(str((client.get("client_id") if client else None) or "-"))
+    phone_label = html.escape(str((client.get("phone") if client else None) or "-"))
+    question = html.escape(str(ticket.get("question_text") or ""))
+    is_answered = ticket.get("status") == "answered"
+
+    if lang == "uz":
+        status_text = "✅ Javob berilgan" if is_answered else "🟡 Ochiq"
+        header = f"<b>💬 Savol #{ticket['id']}</b> ({status_text})"
+        body = (
+            f"• Foydalanuvchi: <code>{ticket['user_tg_id']}</code>\n"
+            f"• Mijoz ID: <code>{client_id_label}</code>\n"
+            f"• Telefon: {phone_label}\n\n"
+            f"{question}"
+        )
+        if is_answered:
+            who = html.escape(replier_label or str(ticket.get("replied_by") or "-"))
+            reply_txt = html.escape(str(ticket.get("reply_text") or ""))
+            body += f"\n\n✅ <b>Javob berdi:</b> {who}\n<b>Javob:</b> {reply_txt}"
+    else:
+        status_text = "✅ Отвечен" if is_answered else "🟡 Открыт"
+        header = f"<b>💬 Вопрос #{ticket['id']}</b> ({status_text})"
+        body = (
+            f"• Пользователь: <code>{ticket['user_tg_id']}</code>\n"
+            f"• ID клиента: <code>{client_id_label}</code>\n"
+            f"• Телефон: {phone_label}\n\n"
+            f"{question}"
+        )
+        if is_answered:
+            who = html.escape(replier_label or str(ticket.get("replied_by") or "-"))
+            reply_txt = html.escape(str(ticket.get("reply_text") or ""))
+            body += f"\n\n✅ <b>Ответил:</b> {who}\n<b>Ответ:</b> {reply_txt}"
+    return f"{header}\n{body}"
 
 
 @router.message(F.text.in_({t("btn_support", "ru"), t("btn_support", "uz")}))
@@ -43,22 +84,17 @@ async def submit_question(
         reply_markup=main_menu_kb(lang, is_admin),
     )
 
-    client_id_label = (user.get("client_id") if user else None) or "-"
-    phone_label = (user.get("phone") if user else None) or "-"
+    ticket = await db.get_ticket(ticket_id)
     admin_ids = await db.list_admin_ids(config.super_admin_id)
     for admin_id in admin_ids:
         try:
             admin_user = await db.get_user(admin_id)
             adm_lang = (admin_user.get("lang") if admin_user else None) or "ru"
-            text = (
-                f"<b>💬 Вопрос #{ticket_id}</b>\n"
-                f"• Пользователь: <code>{message.from_user.id}</code>\n"
-                f"• ID клиента: <code>{client_id_label}</code>\n"
-                f"• Телефон: {phone_label}\n\n"
-                f"{question}"
+            sent = await bot.send_message(
+                admin_id,
+                format_admin_ticket_card(ticket, user, adm_lang),
+                reply_markup=ticket_reply_kb(ticket_id, adm_lang),
             )
-            await bot.send_message(
-                admin_id, text, reply_markup=ticket_reply_kb(ticket_id, adm_lang)
-            )
+            await db.save_admin_message("ticket", ticket_id, admin_id, sent.message_id)
         except Exception as exc:
             logger.warning("Failed to notify admin %s about ticket %s: %s", admin_id, ticket_id, exc)
