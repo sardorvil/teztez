@@ -1,3 +1,4 @@
+import html
 import logging
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
@@ -114,6 +115,42 @@ async def on_order_action(
         await bot.send_message(updated["user_tg_id"], t(notify_key, client_lang, order_id=order_id))
     except Exception as exc:
         logger.warning("Failed to notify client %s for order %s: %s", updated["user_tg_id"], order_id, exc)
+
+
+@router.callback_query(F.data == "adm:users")
+async def list_users(callback: CallbackQuery, db: Database, config: Config) -> None:
+    try:
+        lang = await _lang(db, callback.from_user.id)
+        if not await db.is_admin(callback.from_user.id, config.super_admin_id):
+            await callback.answer(t("admin_denied", lang), show_alert=True)
+            return
+        stats = await db.get_users_stats()
+        users = await db.list_recent_users(limit=20)
+        if not users:
+            await callback.message.answer(t("no_users_yet", lang))
+            await callback.answer()
+            return
+        lines = [
+            t("users_stats_header", lang, total=stats["total"], with_profile=stats["with_profile"]),
+            "",
+        ]
+        for u in users:
+            raw_name = f"@{u['username']}" if u.get("username") else (u.get("first_name") or "-")
+            uname = html.escape(str(raw_name))
+            cid = html.escape(str(u.get("client_id") or "-"))
+            phone = html.escape(str(u.get("phone") or "-"))
+            dt = u["created_at"].strftime("%d.%m %H:%M") if u.get("created_at") else "-"
+            lines.append(
+                f"• <code>{u['tg_id']}</code> | {uname} | ID: {cid} | {phone} | {u['lang']} | {dt}"
+            )
+        text = "\n".join(lines)
+        if len(text) > 4000:
+            text = text[:3997] + "..."
+        await callback.message.answer(text)
+        await callback.answer()
+    except Exception as exc:
+        logger.exception("Failed to list users")
+        await callback.answer(f"Ошибка: {str(exc)[:150]}", show_alert=True)
 
 
 @router.callback_query(F.data == "adm:tickets")
