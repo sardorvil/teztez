@@ -4,7 +4,7 @@ from aiogram.types import (
     KeyboardButton,
     ReplyKeyboardMarkup,
 )
-from texts import t
+from texts import HOURLY_SLOTS, t
 
 
 def lang_kb() -> InlineKeyboardMarkup:
@@ -87,14 +87,20 @@ def profile_kb(lang: str) -> InlineKeyboardMarkup:
     )
 
 
+def _hourly_rows(per_row: int = 3) -> list[list[InlineKeyboardButton]]:
+    buttons = [
+        InlineKeyboardButton(text=f"🕓 {slot}", callback_data=f"slot:{slot}")
+        for slot in HOURLY_SLOTS
+    ]
+    return [buttons[i : i + per_row] for i in range(0, len(buttons), per_row)]
+
+
 def time_slot_kb(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text=t("slot_asap", lang), callback_data="slot:asap")],
-            [
-                InlineKeyboardButton(text=t("slot_morning", lang), callback_data="slot:morning"),
-                InlineKeyboardButton(text=t("slot_evening", lang), callback_data="slot:evening"),
-            ],
+            [InlineKeyboardButton(text=t("slot_morning", lang), callback_data="slot:morning")],
+            *_hourly_rows(),
             [InlineKeyboardButton(text=t("btn_cancel", lang), callback_data="order:cancel_draft")],
         ]
     )

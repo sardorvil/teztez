@@ -8,7 +8,7 @@ from config import Config
 from db import Database
 from handlers.profile import is_profile_complete, start_registration
 from keyboards import confirm_order_kb, main_menu_kb, order_action_kb, skip_or_cancel_kb, time_slot_kb
-from texts import status_label, t, time_slot_label
+from texts import HOURLY_SLOTS, status_label, t, time_slot_label
 
 router = Router()
 logger = logging.getLogger(__name__)
@@ -75,6 +75,9 @@ async def start_order(message: Message, state: FSMContext, db: Database) -> None
 @router.callback_query(F.data.startswith("slot:"))
 async def on_slot_selected(callback: CallbackQuery, state: FSMContext, db: Database) -> None:
     slot = callback.data.split(":", 1)[1]
+    if slot not in {"asap", "morning", *HOURLY_SLOTS}:
+        await callback.answer()
+        return
     user = await db.get_user(callback.from_user.id)
     lang = (user.get("lang") if user else None) or "ru"
     await state.update_data(time_slot=slot)

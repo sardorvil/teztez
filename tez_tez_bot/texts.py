@@ -224,8 +224,11 @@ TEXTS: dict[str, dict[str, str]] = {
 TIME_SLOT_KEYS = {
     "asap": "slot_asap",
     "morning": "slot_morning",
-    "evening": "slot_evening",
+    "evening": "slot_evening",  # legacy: kept so old orders still render
 }
+
+# Hourly delivery slots offered to the client (stored in DB as "HH:MM").
+HOURLY_SLOTS = ["16:00", "17:00", "18:00", "19:00", "20:00", "21:00"]
 
 STATUS_LABELS = {
     "new": {"ru": "Новая", "uz": "Yangi"},
@@ -243,6 +246,8 @@ def t(key: str, lang: str = "ru", **kwargs) -> str:
 
 
 def time_slot_label(slot: str, lang: str = "ru") -> str:
+    if slot in HOURLY_SLOTS:
+        return f"🕓 {slot}"
     return t(TIME_SLOT_KEYS.get(slot, "slot_asap"), lang)
 
 
