@@ -7,8 +7,15 @@ from aiogram.types import CallbackQuery, Message
 from config import Config
 from db import Database
 from handlers.profile import is_profile_complete, start_registration
-from keyboards import confirm_order_kb, main_menu_kb, order_action_kb, skip_or_cancel_kb, time_slot_kb
-from texts import HOURLY_SLOTS, status_label, t, time_slot_label
+from keyboards import (
+    confirm_order_kb,
+    main_menu_kb,
+    order_action_kb,
+    payment_kb,
+    skip_or_cancel_kb,
+    time_slot_kb,
+)
+from texts import HOURLY_SLOTS, PAYMENT_KEYS, payment_label, status_label, t, time_slot_label
 
 router = Router()
 logger = logging.getLogger(__name__)
@@ -18,6 +25,7 @@ SKIP_TEXTS = {t("btn_skip", "ru"), t("btn_skip", "uz")}
 
 
 class OrderState(StatesGroup):
+    payment = State()
     comment = State()
 
 
@@ -38,6 +46,7 @@ def format_admin_order_card(order: dict, lang: str = "ru") -> str:
         f"• Локация: {loc_text}\n"
         f"• Ориентир: {note}\n"
         f"• Время: {time_slot_label(order['time_slot'], lang)}\n"
+        f"• Оплата: {payment_label(order.get('payment_method'), lang)}\n"
         f"• Комментарий: {comment}{assigned}"
     )
 
@@ -81,9 +90,26 @@ async def on_slot_selected(callback: CallbackQuery, state: FSMContext, db: Datab
     user = await db.get_user(callback.from_user.id)
     lang = (user.get("lang") if user else None) or "ru"
     await state.update_data(time_slot=slot)
-    await state.set_state(OrderState.comment)
+    await state.set_state(OrderState.payment)
     await callback.message.edit_text(
         f"{t('ask_time_slot', lang)}\n→ {time_slot_label(slot, lang)}"
+    )
+    await callback.message.answer(t("ask_payment", lang), reply_markup=payment_kb(lang))
+    await callback.answer()
+
+
+@router.callback_query(OrderState.payment, F.data.startswith("pay:"))
+async def on_payment_selected(callback: CallbackQuery, state: FSMContext, db: Database) -> None:
+    method = callback.data.split(":", 1)[1]
+    if method not in PAYMENT_KEYS:
+        await callback.answer()
+        return
+    user = await db.get_user(callback.from_user.id)
+    lang = (user.get("lang") if user else None) or "ru"
+    await state.update_data(payment_method=method)
+    await state.set_state(OrderState.comment)
+    await callback.message.edit_text(
+        f"{t('ask_payment', lang)}\n→ {payment_label(method, lang)}"
     )
     await callback.message.answer(
         t("ask_order_comment", lang), reply_markup=skip_or_cancel_kb(lang)
@@ -112,6 +138,7 @@ async def on_order_comment(message: Message, state: FSMContext, db: Database) ->
         location_info=t("loc_present", lang) if has_gps else t("loc_absent", lang),
         address_note=user.get("address_note") or t("note_absent", lang),
         time_label=time_slot_label(slot, lang),
+        payment_label=payment_label(data.get("payment_method"), lang),
         comment=comment or t("comment_absent", lang),
     )
     await message.answer(text, reply_markup=confirm_order_kb(lang))
@@ -154,6 +181,7 @@ async def on_confirm_order(
         address_note=user.get("address_note"),
         time_slot=slot,
         comment=comment,
+        payment_method=data.get("payment_method"),
     )
     await state.clear()
 

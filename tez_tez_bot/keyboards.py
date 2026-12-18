@@ -104,6 +104,18 @@ def time_slot_kb(lang: str) -> InlineKeyboardMarkup:
     )
 
 
+def payment_kb(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text=t("pay_cash", lang), callback_data="pay:cash"),
+                InlineKeyboardButton(text=t("pay_uzum", lang), callback_data="pay:uzum"),
+            ],
+            [InlineKeyboardButton(text=t("btn_cancel", lang), callback_data="order:cancel_draft")],
+        ]
+    )
+
+
 def confirm_order_kb(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[

@@ -91,6 +91,12 @@ TEXTS: dict[str, dict[str, str]] = {
     "slot_asap": {"ru": "⚡ Как можно скорее", "uz": "⚡ Imkon qadar tezroq"},
     "slot_morning": {"ru": "🌅 Утром", "uz": "🌅 Ertalab"},
     "slot_evening": {"ru": "🌆 Вечером", "uz": "🌆 Kechqurun"},
+    "ask_payment": {
+        "ru": "Как будете оплачивать доставку?",
+        "uz": "Yetkazib berish uchun qanday to‘laysiz?",
+    },
+    "pay_cash": {"ru": "💵 Наличными", "uz": "💵 Naqd pul"},
+    "pay_uzum": {"ru": "💳 Оплата Uzum", "uz": "💳 Uzum orqali to‘lov"},
     "ask_order_comment": {
         "ru": "Напишите комментарий к доставке (например, уточнение адреса или количество посылок) или нажмите «Пропустить»:",
         "uz": "Buyurtmaga izoh yozing (masalan, manzilga aniqlik yoki posilkalar soni) yoki «O‘tkazib yuborish» ni bosing:",
@@ -103,6 +109,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "• Локация: {location_info}\n"
             "• Ориентир: {address_note}\n"
             "• Время: {time_label}\n"
+            "• Оплата: {payment_label}\n"
             "• Комментарий: {comment}"
         ),
         "uz": (
@@ -112,6 +119,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "• Lokatsiya: {location_info}\n"
             "• Mo‘ljal: {address_note}\n"
             "• Vaqt: {time_label}\n"
+            "• To‘lov: {payment_label}\n"
             "• Izoh: {comment}"
         ),
     },
@@ -230,6 +238,11 @@ TIME_SLOT_KEYS = {
 # Hourly delivery slots offered to the client (stored in DB as "HH:MM").
 HOURLY_SLOTS = ["16:00", "17:00", "18:00", "19:00", "20:00", "21:00"]
 
+PAYMENT_KEYS = {
+    "cash": "pay_cash",
+    "uzum": "pay_uzum",
+}
+
 STATUS_LABELS = {
     "new": {"ru": "Новая", "uz": "Yangi"},
     "accepted": {"ru": "Принята", "uz": "Qabul qilingan"},
@@ -249,6 +262,11 @@ def time_slot_label(slot: str, lang: str = "ru") -> str:
     if slot in HOURLY_SLOTS:
         return f"🕓 {slot}"
     return t(TIME_SLOT_KEYS.get(slot, "slot_asap"), lang)
+
+
+def payment_label(method: str | None, lang: str = "ru") -> str:
+    key = PAYMENT_KEYS.get(method or "")
+    return t(key, lang) if key else "—"
 
 
 def status_label(status: str, lang: str = "ru") -> str:
