@@ -27,6 +27,7 @@ router = Router()
 logger = logging.getLogger(__name__)
 CANCEL_TEXTS = {t("btn_cancel", "ru"), t("btn_cancel", "uz")}
 PAGE_SIZE = 5
+USERS_PAGE_SIZE = 15
 
 
 class AdminState(StatesGroup):
@@ -302,14 +303,14 @@ async def list_users(callback: CallbackQuery, db: Database, config: Config) -> N
         parts = callback.data.split(":")
         page = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
         stats = await db.get_users_stats()
-        users, total = await db.list_users_page(page=page, page_size=PAGE_SIZE)
+        users, total = await db.list_users_page(page=page, page_size=USERS_PAGE_SIZE)
         if total == 0:
             await _safe_edit(
                 callback, t("no_users_yet", lang), reply_markup=back_to_list_kb("adm:home", lang)
             )
             await callback.answer()
             return
-        total_pages = max(1, math.ceil(total / PAGE_SIZE))
+        total_pages = max(1, math.ceil(total / USERS_PAGE_SIZE))
         page = min(page, total_pages - 1)
         items: list[tuple[str, str]] = []
         for u in users:
