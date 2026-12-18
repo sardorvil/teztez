@@ -15,7 +15,16 @@ from keyboards import (
     skip_or_cancel_kb,
     time_slot_kb,
 )
-from texts import HOURLY_SLOTS, PAYMENT_KEYS, payment_label, status_label, t, time_slot_label
+from texts import (
+    DELIVERY_PRICE,
+    HOURLY_SLOTS,
+    PAYMENT_KEYS,
+    payment_label,
+    price_label,
+    status_label,
+    t,
+    time_slot_label,
+)
 
 router = Router()
 logger = logging.getLogger(__name__)
@@ -47,6 +56,7 @@ def format_admin_order_card(order: dict, lang: str = "ru") -> str:
         f"• Ориентир: {note}\n"
         f"• Время: {time_slot_label(order['time_slot'], lang)}\n"
         f"• Оплата: {payment_label(order.get('payment_method'), lang)}\n"
+        f"• Доставка: {price_label(order.get('delivery_price'), lang)}\n"
         f"• Комментарий: {comment}{assigned}"
     )
 
@@ -139,6 +149,7 @@ async def on_order_comment(message: Message, state: FSMContext, db: Database) ->
         address_note=user.get("address_note") or t("note_absent", lang),
         time_label=time_slot_label(slot, lang),
         payment_label=payment_label(data.get("payment_method"), lang),
+        price=price_label(DELIVERY_PRICE, lang),
         comment=comment or t("comment_absent", lang),
     )
     await message.answer(text, reply_markup=confirm_order_kb(lang))
@@ -182,6 +193,7 @@ async def on_confirm_order(
         time_slot=slot,
         comment=comment,
         payment_method=data.get("payment_method"),
+        delivery_price=DELIVERY_PRICE,
     )
     await state.clear()
 

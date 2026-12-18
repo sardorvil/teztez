@@ -45,6 +45,7 @@ class Database:
                 );
 
                 ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method TEXT;
+                ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_price INTEGER;
 
                 CREATE TABLE IF NOT EXISTS tickets (
                     id SERIAL PRIMARY KEY,
@@ -231,15 +232,17 @@ class Database:
         time_slot: str,
         comment: str | None,
         payment_method: str | None = None,
+        delivery_price: int | None = None,
     ) -> int:
         async with self.pool.acquire() as conn:
             order_id = await conn.fetchval(
                 """
                 INSERT INTO orders (
                     user_tg_id, client_id, phone, latitude, longitude,
-                    address_note, time_slot, comment, payment_method, status
+                    address_note, time_slot, comment, payment_method,
+                    delivery_price, status
                 )
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'new')
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'new')
                 RETURNING id
                 """,
                 user_tg_id,
@@ -251,6 +254,7 @@ class Database:
                 time_slot,
                 comment,
                 payment_method,
+                delivery_price,
             )
             return int(order_id)
 

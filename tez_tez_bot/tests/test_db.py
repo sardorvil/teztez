@@ -52,6 +52,7 @@ async def test_postgres_full_flow():
             time_slot="morning",
             comment="2 посылки",
             payment_method="uzum",
+            delivery_price=20000,
         )
         assert (await db.get_order(order_id))["payment_method"] == "uzum"
         assert await db.claim_order(order_id, admin_id=201) is True

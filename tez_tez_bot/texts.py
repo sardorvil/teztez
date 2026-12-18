@@ -85,8 +85,8 @@ TEXTS: dict[str, dict[str, str]] = {
 
     # Order flow
     "ask_time_slot": {
-        "ru": "Когда удобно получить доставку?",
-        "uz": "Yetkazib berish qachon qulay?",
+        "ru": "🚚 Доставка по городу — <b>20 000 сум</b>.\n\nКогда удобно получить доставку?",
+        "uz": "🚚 Shahar ichida yetkazib berish — <b>20 000 so‘m</b>.\n\nYetkazib berish qachon qulay?",
     },
     "slot_asap": {"ru": "⚡ Как можно скорее", "uz": "⚡ Imkon qadar tezroq"},
     "slot_morning": {"ru": "🌅 Утром", "uz": "🌅 Ertalab"},
@@ -110,6 +110,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "• Ориентир: {address_note}\n"
             "• Время: {time_label}\n"
             "• Оплата: {payment_label}\n"
+            "• Стоимость доставки: <b>{price}</b>\n"
             "• Комментарий: {comment}"
         ),
         "uz": (
@@ -120,6 +121,7 @@ TEXTS: dict[str, dict[str, str]] = {
             "• Mo‘ljal: {address_note}\n"
             "• Vaqt: {time_label}\n"
             "• To‘lov: {payment_label}\n"
+            "• Yetkazib berish narxi: <b>{price}</b>\n"
             "• Izoh: {comment}"
         ),
     },
@@ -236,6 +238,9 @@ TIME_SLOT_KEYS = {
 }
 
 # Hourly delivery slots offered to the client (stored in DB as "HH:MM").
+# Flat delivery price inside the city, in so'm.
+DELIVERY_PRICE = 20000
+
 HOURLY_SLOTS = ["16:00", "17:00", "18:00", "19:00", "20:00", "21:00"]
 
 PAYMENT_KEYS = {
@@ -262,6 +267,11 @@ def time_slot_label(slot: str, lang: str = "ru") -> str:
     if slot in HOURLY_SLOTS:
         return f"🕓 {slot}"
     return t(TIME_SLOT_KEYS.get(slot, "slot_asap"), lang)
+
+
+def price_label(amount: int | None, lang: str = "ru") -> str:
+    amount = DELIVERY_PRICE if amount is None else amount
+    return f"{amount:,}".replace(",", " ") + (" so‘m" if lang == "uz" else " сум")
 
 
 def payment_label(method: str | None, lang: str = "ru") -> str:
