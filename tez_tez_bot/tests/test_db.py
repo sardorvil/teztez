@@ -57,7 +57,7 @@ async def test_postgres_full_flow():
         assert (await db.get_order(order_id))["payment_method"] == "uzum"
         cancel_id = await db.create_order(
             user_tg_id=1, client_id="TZ-402", phone="+998901234567", latitude=None,
-            longitude=None, address_note=None, time_slot="17:00", comment=None,
+            longitude=None, address_note=None, time_slot="18:00", comment=None,
         )
         assert await db.cancel_order_by_user(cancel_id, user_tg_id=999) is None
         cancelled = await db.cancel_order_by_user(cancel_id, user_tg_id=1)
