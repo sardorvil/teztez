@@ -65,7 +65,7 @@ def format_admin_order_card(
         f"• Телефон: {phone}\n"
         f"• Локация: {loc_text}\n"
         f"• Ориентир: {note}\n"
-        f"• Время: {time_slot_label(order['time_slot'], lang)}\n"
+        f"• Время: {html.escape(time_slot_label(order['time_slot'], lang))}\n"
         f"• Оплата: {payment_label(order.get('payment_method'), lang)}\n"
         f"• Доставка: {price_label(order.get('delivery_price'), lang)}\n"
         f"• Комментарий: {comment}{assigned}"
@@ -82,7 +82,7 @@ async def _my_orders_view(db: Database, tg_id: int, lang: str):
         comment = html.escape(str(o.get("comment") or t("comment_absent", lang)))
         lines.append(
             f"• <b>#{o['id']}</b> — <b>{status_label(o['status'], lang)}</b> | "
-            f"{time_slot_label(o['time_slot'], lang)} ({comment})"
+            f"{html.escape(time_slot_label(o['time_slot'], lang))} ({html.escape(str(comment))})"
         )
     return "\n".join(lines), my_orders_kb(orders, lang)
 
@@ -165,7 +165,9 @@ async def start_order(message: Message, state: FSMContext, db: Database) -> None
     if not is_profile_complete(user):
         await start_registration(message, state, lang)
         return
-    await message.answer(t("ask_time_slot", lang), reply_markup=time_slot_kb(lang))
+    await state.update_data(time_slot="pending")
+    await state.set_state(OrderState.payment)
+    await message.answer(t("ask_payment", lang), reply_markup=payment_kb(lang))
 
 
 @router.callback_query(F.data.startswith("slot:"))
@@ -213,7 +215,7 @@ async def on_order_comment(message: Message, state: FSMContext, db: Database) ->
         return
     comment = None if raw in SKIP_TEXTS else raw
     data = await state.get_data()
-    slot = data.get("time_slot", "asap")
+    slot = data.get("time_slot", "pending")
     await state.update_data(comment=comment)
 
     has_gps = user.get("latitude") is not None and user.get("longitude") is not None
@@ -258,7 +260,7 @@ async def on_confirm_order(
         return
 
     data = await state.get_data()
-    slot = data.get("time_slot", "asap")
+    slot = data.get("time_slot", "pending")
     comment = data.get("comment")
     order_id = await db.create_order(
         user_tg_id=callback.from_user.id,

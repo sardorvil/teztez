@@ -32,6 +32,7 @@ USERS_PAGE_SIZE = 15
 
 class AdminState(StatesGroup):
     reply_ticket = State()
+    set_order_time = State()
     add_admin_id = State()
     remove_admin_id = State()
 
@@ -222,7 +223,7 @@ async def view_order_detail(callback: CallbackQuery, db: Database, config: Confi
 
 @router.callback_query(F.data.startswith("ord:"))
 async def on_order_action(
-    callback: CallbackQuery, db: Database, config: Config, bot: Bot
+    callback: CallbackQuery, state: FSMContext, db: Database, config: Config, bot: Bot
 ) -> None:
     try:
         lang = await _lang(db, callback.from_user.id)
@@ -279,6 +280,16 @@ async def on_order_action(
         # Sync all other admins' copies of this order card
         await _sync_order_messages(bot, db, config, updated, skip_admin_id=callback.from_user.id)
 
+        if new_status == "accepted":
+            # Ask this admin to specify the promised delivery time before notifying with time
+            await state.update_data(time_order_id=order_id, is_time_update=False)
+            await state.set_state(AdminState.set_order_time)
+            await callback.message.answer(
+                t("ask_admin_delivery_time", lang, order_id=order_id),
+                reply_markup=cancel_kb(lang),
+            )
+            return
+
         client = await db.get_user(updated["user_tg_id"])
         client_lang = (client.get("lang") if client else None) or "ru"
         notify_key = f"status_{new_status}"
@@ -289,6 +300,73 @@ async def on_order_action(
     except Exception as exc:
         logger.exception("Failed to process order action")
         await callback.answer(f"Ошибка: {str(exc)[:150]}", show_alert=True)
+
+
+@router.callback_query(F.data.startswith("ordtime:"))
+async def start_edit_order_time(
+    callback: CallbackQuery, state: FSMContext, db: Database, config: Config
+) -> None:
+    lang = await _lang(db, callback.from_user.id)
+    if not await db.is_admin(callback.from_user.id, config.super_admin_id):
+        await callback.answer(t("admin_denied", lang), show_alert=True)
+        return
+    order_id = int(callback.data.split(":", 1)[1])
+    order = await db.get_order(order_id)
+    if not order:
+        await callback.answer("Not found", show_alert=True)
+        return
+    assigned_id = order.get("assigned_admin_id")
+    if assigned_id and assigned_id != callback.from_user.id and callback.from_user.id != config.super_admin_id:
+        await callback.answer(t("order_already_taken", lang), show_alert=True)
+        return
+    await state.update_data(time_order_id=order_id, is_time_update=True)
+    await state.set_state(AdminState.set_order_time)
+    await callback.message.answer(
+        t("ask_admin_delivery_time", lang, order_id=order_id),
+        reply_markup=cancel_kb(lang),
+    )
+    await callback.answer()
+
+
+@router.message(AdminState.set_order_time, F.text)
+async def save_admin_order_time(
+    message: Message, state: FSMContext, db: Database, config: Config, bot: Bot
+) -> None:
+    lang = await _lang(db, message.from_user.id)
+    if not await db.is_admin(message.from_user.id, config.super_admin_id):
+        await state.clear()
+        await message.answer(t("admin_denied", lang))
+        return
+    raw_time = message.text.strip()
+    if raw_time in CANCEL_TEXTS:
+        return
+    if not (1 <= len(raw_time) <= 60):
+        await message.answer(t("ask_admin_delivery_time", lang, order_id=""))
+        return
+    data = await state.get_data()
+    order_id = int(data["time_order_id"])
+    is_update = bool(data.get("is_time_update"))
+    await db.update_order_time(order_id, raw_time)
+    await state.clear()
+
+    updated = await db.get_order(order_id)
+    if updated:
+        await _sync_order_messages(bot, db, config, updated, skip_admin_id=None)
+        client = await db.get_user(updated["user_tg_id"])
+        client_lang = (client.get("lang") if client else None) or "ru"
+        notify_key = "order_time_updated_client" if is_update else "status_accepted_time"
+        try:
+            await bot.send_message(
+                updated["user_tg_id"],
+                t(notify_key, client_lang, order_id=order_id, delivery_time=html.escape(raw_time)),
+            )
+        except Exception as exc:
+            logger.warning("Failed to notify client %s about time for order %s: %s", updated["user_tg_id"], order_id, exc)
+
+    await message.answer(
+        t("admin_time_saved", lang, order_id=order_id, delivery_time=html.escape(raw_time)),
+        reply_markup=main_menu_kb(lang, is_admin=True),
+    )
 
 
 # --- Compact paginated USERS list ---
