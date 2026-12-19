@@ -92,8 +92,12 @@ TEXTS: dict[str, dict[str, str]] = {
     "slot_morning": {"ru": "🌅 Утром", "uz": "🌅 Ertalab"},
     "slot_evening": {"ru": "🌆 Вечером", "uz": "🌆 Kechqurun"},
     "ask_payment": {
-        "ru": "Как будете оплачивать доставку?",
-        "uz": "Yetkazib berish uchun qanday to‘laysiz?",
+        "ru": "🚚 Доставка по городу — <b>20 000 сум</b>.\n\nКак будете оплачивать доставку?",
+        "uz": "🚚 Shahar ichida yetkazib berish — <b>20 000 so‘m</b>.\n\nYetkazib berish uchun qanday to‘laysiz?",
+    },
+    "slot_pending": {
+        "ru": "⏳ Уточняется администратором",
+        "uz": "⏳ Admin tomonidan belgilanadi",
     },
     "pay_cash": {"ru": "💵 Наличными", "uz": "💵 Naqd pul"},
     "pay_uzum": {"ru": "💳 Оплата Uzum", "uz": "💳 Uzum orqali to‘lov"},
@@ -134,9 +138,26 @@ TEXTS: dict[str, dict[str, str]] = {
 
     # Status notifications to client
     "status_accepted": {
-        "ru": "👨‍💼 Вашу заявку <b>#{order_id}</b> принял администратор/курьер. Скоро свяжемся!",
-        "uz": "👨‍💼 <b>#{order_id}</b> buyurtmangiz qabul qilindi. Tez orada bog‘lanamiz!",
+        "ru": "👨‍💼 Вашу заявку <b>#{order_id}</b> принял администратор/курьер. Скоро сообщим время доставки!",
+        "uz": "👨‍💼 <b>#{order_id}</b> buyurtmangiz qabul qilindi. Tez orada yetkazish vaqtini yuboramiz!",
     },
+    "status_accepted_time": {
+        "ru": "👨‍💼 Вашу заявку <b>#{order_id}</b> принял администратор/курьер.\n🕓 Время доставки: <b>{delivery_time}</b>",
+        "uz": "👨‍💼 <b>#{order_id}</b> buyurtmangiz qabul qilindi.\n🕓 Yetkazib berish vaqti: <b>{delivery_time}</b>",
+    },
+    "order_time_updated_client": {
+        "ru": "🕓 Время доставки по заказу <b>#{order_id}</b> обновлено: <b>{delivery_time}</b>",
+        "uz": "🕓 <b>#{order_id}</b> buyurtma yetkazib berish vaqti yangilandi: <b>{delivery_time}</b>",
+    },
+    "ask_admin_delivery_time": {
+        "ru": "Напишите время доставки для заказа <b>#{order_id}</b> (например: <i>сегодня в 19:30</i> или <i>через 40 минут</i>):",
+        "uz": "<b>#{order_id}</b> buyurtma uchun yetkazish vaqtini yozing (masalan: <i>bugun 19:30 da</i> yoki <i>40 daqiqadan keyin</i>):",
+    },
+    "admin_time_saved": {
+        "ru": "✅ Время доставки для заказа <b>#{order_id}</b> сохранено и отправлено клиенту: <b>{delivery_time}</b>",
+        "uz": "✅ <b>#{order_id}</b> buyurtma yetkazish vaqti saqlandi va mijozga yuborildi: <b>{delivery_time}</b>",
+    },
+    "btn_order_edit_time": {"ru": "🕓 Время", "uz": "🕓 Vaqt"},
     "status_on_the_way": {
         "ru": "🚚 Курьер уже в пути с заказом <b>#{order_id}</b>!",
         "uz": "🚚 Kuryer <b>#{order_id}</b> buyurtmangiz bilan yo‘lda!",
@@ -262,7 +283,7 @@ TIME_SLOT_KEYS = {
 # Flat delivery price inside the city, in so'm.
 DELIVERY_PRICE = 20000
 
-HOURLY_SLOTS = ["16:00", "17:00", "18:00", "19:00", "20:00", "21:00"]
+HOURLY_SLOTS = ["18:00", "19:00", "20:00", "21:00"]
 
 PAYMENT_KEYS = {
     "cash": "pay_cash",
@@ -284,10 +305,12 @@ def t(key: str, lang: str = "ru", **kwargs) -> str:
     return template.format(**kwargs) if kwargs else template
 
 
-def time_slot_label(slot: str, lang: str = "ru") -> str:
-    if slot in HOURLY_SLOTS:
-        return f"🕓 {slot}"
-    return t(TIME_SLOT_KEYS.get(slot, "slot_asap"), lang)
+def time_slot_label(slot: str | None, lang: str = "ru") -> str:
+    if not slot or slot == "pending":
+        return t("slot_pending", lang)
+    if slot in TIME_SLOT_KEYS:
+        return t(TIME_SLOT_KEYS[slot], lang)
+    return f"🕓 {slot}"
 
 
 def price_label(amount: int | None, lang: str = "ru") -> str:

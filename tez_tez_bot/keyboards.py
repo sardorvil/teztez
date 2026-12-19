@@ -87,7 +87,7 @@ def profile_kb(lang: str) -> InlineKeyboardMarkup:
     )
 
 
-def _hourly_rows(per_row: int = 3) -> list[list[InlineKeyboardButton]]:
+def _hourly_rows(per_row: int = 2) -> list[list[InlineKeyboardButton]]:
     buttons = [
         InlineKeyboardButton(text=f"🕓 {slot}", callback_data=f"slot:{slot}")
         for slot in HOURLY_SLOTS
@@ -235,6 +235,9 @@ def order_action_kb(
                         text=t("btn_order_way", lang), callback_data=f"ord:{order_id}:on_the_way"
                     ),
                     InlineKeyboardButton(
+                        text=t("btn_order_edit_time", lang), callback_data=f"ordtime:{order_id}"
+                    ),
+                    InlineKeyboardButton(
                         text=t("btn_order_cancel", lang), callback_data=f"ord:{order_id}:cancelled"
                     ),
                 ]
@@ -244,6 +247,9 @@ def order_action_kb(
                 [
                     InlineKeyboardButton(
                         text=t("btn_order_done", lang), callback_data=f"ord:{order_id}:delivered"
+                    ),
+                    InlineKeyboardButton(
+                        text=t("btn_order_edit_time", lang), callback_data=f"ordtime:{order_id}"
                     ),
                     InlineKeyboardButton(
                         text=t("btn_order_cancel", lang), callback_data=f"ord:{order_id}:cancelled"

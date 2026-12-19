@@ -330,6 +330,14 @@ class Database:
             )
             return result == "UPDATE 1"
 
+    async def update_order_time(self, order_id: int, time_text: str) -> None:
+        async with self.pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE orders SET time_slot = $1 WHERE id = $2",
+                time_text,
+                order_id,
+            )
+
     async def update_order_status(self, order_id: int, status: str) -> None:
         allowed = {"accepted", "on_the_way", "delivered", "cancelled"}
         if status not in allowed:
