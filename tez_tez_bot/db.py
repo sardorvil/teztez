@@ -297,6 +297,25 @@ class Database:
             )
             return [dict(row) for row in rows]
 
+    async def cancel_order_by_user(self, order_id: int, user_tg_id: int) -> dict[str, Any] | None:
+        """Cancel the client's own order while it is still new or accepted.
+
+        Returns the updated order, or None if it is not the user's, or can no
+        longer be cancelled (already on the way / delivered / cancelled).
+        """
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """
+                UPDATE orders
+                SET status = 'cancelled'
+                WHERE id = $1 AND user_tg_id = $2 AND status IN ('new', 'accepted')
+                RETURNING *
+                """,
+                order_id,
+                user_tg_id,
+            )
+            return dict(row) if row else None
+
     async def claim_order(self, order_id: int, admin_id: int) -> bool:
         """Atomically assign a new order to the first admin who accepts it."""
         async with self.pool.acquire() as conn:

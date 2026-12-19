@@ -9,8 +9,10 @@ from config import Config
 from db import Database
 from handlers.profile import is_profile_complete, start_registration
 from keyboards import (
+    cancel_my_order_confirm_kb,
     confirm_order_kb,
     main_menu_kb,
+    my_orders_kb,
     order_action_kb,
     payment_kb,
     skip_or_cancel_kb,
@@ -70,23 +72,89 @@ def format_admin_order_card(
     )
 
 
+async def _my_orders_view(db: Database, tg_id: int, lang: str):
+    """Text and keyboard of the client's order list (None, None if empty)."""
+    orders = await db.list_user_orders(tg_id, limit=10)
+    if not orders:
+        return None, None
+    lines = [t("my_orders_header", lang), ""]
+    for o in orders:
+        comment = html.escape(str(o.get("comment") or t("comment_absent", lang)))
+        lines.append(
+            f"• <b>#{o['id']}</b> — <b>{status_label(o['status'], lang)}</b> | "
+            f"{time_slot_label(o['time_slot'], lang)} ({comment})"
+        )
+    return "\n".join(lines), my_orders_kb(orders, lang)
+
+
 @router.message(F.text.in_({t("btn_my_orders", "ru"), t("btn_my_orders", "uz")}))
 async def show_my_orders(message: Message, state: FSMContext, db: Database) -> None:
     await state.clear()
     user = await db.get_user(message.from_user.id)
     lang = (user.get("lang") if user else None) or "ru"
-    orders = await db.list_user_orders(message.from_user.id, limit=10)
-    if not orders:
+    text, kb = await _my_orders_view(db, message.from_user.id, lang)
+    if text is None:
         await message.answer(t("no_user_orders", lang))
         return
-    lines = [t("my_orders_header", lang), ""]
-    for o in orders:
-        comment = o.get("comment") or t("comment_absent", lang)
-        lines.append(
-            f"• <b>#{o['id']}</b> — <b>{status_label(o['status'], lang)}</b> | "
-            f"{time_slot_label(o['time_slot'], lang)} ({comment})"
-        )
-    await message.answer("\n".join(lines))
+    await message.answer(text, reply_markup=kb)
+
+
+@router.callback_query(F.data.startswith("myord:cancel:"))
+async def ask_cancel_my_order(callback: CallbackQuery, db: Database) -> None:
+    user = await db.get_user(callback.from_user.id)
+    lang = (user.get("lang") if user else None) or "ru"
+    order_id = int(callback.data.rsplit(":", 1)[1])
+    await callback.message.edit_text(
+        t("confirm_cancel_order", lang, order_id=order_id),
+        reply_markup=cancel_my_order_confirm_kb(order_id, lang),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "myord:no")
+async def keep_my_order(callback: CallbackQuery, db: Database) -> None:
+    user = await db.get_user(callback.from_user.id)
+    lang = (user.get("lang") if user else None) or "ru"
+    text, kb = await _my_orders_view(db, callback.from_user.id, lang)
+    await callback.message.edit_text(text or t("no_user_orders", lang), reply_markup=kb)
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("myord:yes:"))
+async def confirm_cancel_my_order(
+    callback: CallbackQuery, db: Database, config: Config, bot: Bot
+) -> None:
+    user = await db.get_user(callback.from_user.id)
+    lang = (user.get("lang") if user else None) or "ru"
+    order_id = int(callback.data.rsplit(":", 1)[1])
+    order = await db.cancel_order_by_user(order_id, callback.from_user.id)
+
+    text, kb = await _my_orders_view(db, callback.from_user.id, lang)
+    if order is None:
+        await callback.answer(t("my_order_cannot_cancel", lang), show_alert=True)
+        await callback.message.edit_text(text or t("no_user_orders", lang), reply_markup=kb)
+        return
+
+    await callback.message.edit_text(
+        f"{t('my_order_cancelled', lang, order_id=order_id)}\n\n{text}", reply_markup=kb
+    )
+    await callback.answer()
+
+    # Refresh admins' order cards and tell every admin about the cancellation.
+    from handlers.admin import _sync_order_messages  # lazy: admin imports this module
+
+    await _sync_order_messages(bot, db, config, order)
+    cid = html.escape(str(order.get("client_id") or "-"))
+    for admin_id in await db.list_admin_ids(config.super_admin_id):
+        try:
+            admin_user = await db.get_user(admin_id)
+            adm_lang = (admin_user.get("lang") if admin_user else None) or "ru"
+            await bot.send_message(
+                admin_id,
+                t("adm_order_cancelled_by_client", adm_lang, order_id=order_id, client_id=cid),
+            )
+        except Exception as exc:
+            logger.warning("Failed to notify admin %s about cancelled order %s: %s", admin_id, order_id, exc)
 
 
 @router.message(F.text.in_({t("btn_order", "ru"), t("btn_order", "uz")}))

@@ -116,6 +116,34 @@ def payment_kb(lang: str) -> InlineKeyboardMarkup:
     )
 
 
+def my_orders_kb(orders: list[dict], lang: str) -> InlineKeyboardMarkup | None:
+    """One cancel button per order that the client can still cancel."""
+    rows = [
+        [
+            InlineKeyboardButton(
+                text=t("btn_cancel_my_order", lang, order_id=o["id"]),
+                callback_data=f"myord:cancel:{o['id']}",
+            )
+        ]
+        for o in orders
+        if o["status"] in ("new", "accepted")
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
+
+
+def cancel_my_order_confirm_kb(order_id: int, lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=t("btn_cancel_yes", lang), callback_data=f"myord:yes:{order_id}"
+                ),
+                InlineKeyboardButton(text=t("btn_cancel_no", lang), callback_data="myord:no"),
+            ]
+        ]
+    )
+
+
 def confirm_order_kb(lang: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[

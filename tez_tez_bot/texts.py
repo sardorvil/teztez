@@ -150,6 +150,27 @@ TEXTS: dict[str, dict[str, str]] = {
         "uz": "❌ <b>#{order_id}</b> buyurtmangiz bekor qilindi. Savollar bo‘lsa, yordam bo‘limiga yozing.",
     },
 
+    # Client-side order cancellation
+    "btn_cancel_my_order": {"ru": "❌ Отменить заказ #{order_id}", "uz": "❌ #{order_id} buyurtmani bekor qilish"},
+    "confirm_cancel_order": {
+        "ru": "Отменить заказ <b>#{order_id}</b>?",
+        "uz": "<b>#{order_id}</b> buyurtmani bekor qilasizmi?",
+    },
+    "btn_cancel_yes": {"ru": "✅ Да, отменить", "uz": "✅ Ha, bekor qilish"},
+    "btn_cancel_no": {"ru": "⬅️ Нет, оставить", "uz": "⬅️ Yo‘q, qoldirish"},
+    "my_order_cancelled": {
+        "ru": "❌ Заказ <b>#{order_id}</b> отменён.",
+        "uz": "❌ <b>#{order_id}</b> buyurtma bekor qilindi.",
+    },
+    "my_order_cannot_cancel": {
+        "ru": "Этот заказ уже нельзя отменить — курьер в пути или заказ завершён. Напишите в поддержку.",
+        "uz": "Bu buyurtmani endi bekor qilib bo‘lmaydi — kuryer yo‘lda yoki buyurtma yakunlangan. Yordam bo‘limiga yozing.",
+    },
+    "adm_order_cancelled_by_client": {
+        "ru": "❌ Клиент отменил заказ <b>#{order_id}</b> (ID клиента: <code>{client_id}</code>).",
+        "uz": "❌ Mijoz <b>#{order_id}</b> buyurtmani bekor qildi (mijoz ID: <code>{client_id}</code>).",
+    },
+
     # Support tickets
     "ask_support_question": {
         "ru": "Напишите ваш вопрос — мы передадим его администраторам Tez Tez, и ответ придёт прямо сюда:",
