@@ -430,7 +430,7 @@ class Database:
                 """
                 SELECT tg_id, username, first_name, lang, client_id, phone, created_at
                 FROM users
-                ORDER BY created_at DESC
+                ORDER BY created_at DESC, tg_id DESC
                 LIMIT $1 OFFSET $2
                 """,
                 page_size,
@@ -452,9 +452,7 @@ class Database:
                 """
                 SELECT * FROM orders
                 WHERE status IN ('new', 'accepted', 'on_the_way')
-                ORDER BY
-                    CASE status WHEN 'new' THEN 0 WHEN 'accepted' THEN 1 ELSE 2 END,
-                    id DESC
+                ORDER BY id DESC
                 LIMIT $1 OFFSET $2
                 """,
                 page_size,
